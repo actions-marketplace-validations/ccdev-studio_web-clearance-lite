@@ -1,0 +1,87 @@
+name: "CCDEV Web Clearance Lite — Passive OWASP Header Gate"
+description: "Zero-dependency Python 3.10+ passive OWASP HTTPS header & CSP checker for live deployment URLs."
+author: "CCDEV Studio"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  url:
+    description: "Public https:// deployment URL to check passively"
+    required: true
+  min_score:
+    description: "Minimum passing score (0-100) when fail_below_min is true"
+    required: false
+    default: "80"
+  fail_below_min:
+    description: "Set to 'true' to fail the workflow when score is below min_score"
+    required: false
+    default: "false"
+
+outputs:
+  score:
+    description: "Passive 6-header clearance score (0-100)"
+    value: ${{ steps.scan.outputs.score }}
+  verdict:
+    description: "PASS or NEEDS_HARDENING"
+    value: ${{ steps.scan.outputs.verdict }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        TARGET_URL: ${{ inputs.url }}
+        MIN_SCORE: ${{ inputs.min_score }}
+        FAIL_BELOW_MIN: ${{ inputs.fail_below_min }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python3 - <<'PY'
+        import json, os, subprocess, sys, urllib.parse
+
+        target_url = os.environ.get("TARGET_URL", "").strip()
+        min_score = int(os.environ.get("MIN_SCORE", "80") or "80")
+        fail_below = os.environ.get("FAIL_BELOW_MIN", "false").strip().lower() == "true"
+        cli_path = os.path.join(os.environ["ACTION_PATH"], "web_clearance_lite.py")
+
+        proc = subprocess.run([sys.executable, cli_path, "--url", target_url, "--json"], capture_output=True, text=True)
+        if not proc.stdout.strip():
+            print(proc.stderr or "web_clearance_lite failed without JSON output", file=sys.stderr)
+            sys.exit(1)
+        rep = json.loads(proc.stdout)
+        score = int(rep.get("score", 0))
+        verdict = str(rep.get("verdict", "NEEDS_HARDENING"))
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"score={score}\nverdict={verdict}\n")
+
+        rows = []
+        for c in rep.get("checks", []):
+            icon = "PASS" if c.get("ok") else "FAIL"
+            rows.append(f"| `{c.get('id')}` | {c.get('header')} | **{icon}** | {c.get('detail')} |")
+        deep_link = "https://audit.ccdev.uk/?url=" + urllib.parse.quote(target_url, safe="")
+        summary = [
+            f"## CCDEV Web Clearance Lite — `{target_url}`",
+            f"- **Score:** `{score}/100` (**{verdict}** · HTTP `{rep.get('http_status')}`)",
+            f"- **Live 6-Check Edge Report (OWASP + Soft-404 + DMARC + AI Fix Prompt):** {deep_link}",
+            "",
+            "| Rule | Header | Status | Detail |",
+            "| :--- | :--- | :--- | :--- |",
+            *rows,
+            "",
+            "> Need all **32 offline pre-launch checks** (5-gram anti-doorway SEO similarity, source secret/XSS scan, 320px/390px/1440px Playwright overflow, Copy-Paste AI Fix Prompts & HTML Launch Clearance Certificates with 0 source uploaded)? Upgrade to **[CCDEV Clearance Pro](https://audit.ccdev.uk/#pricing)** (`SHIP20` -20% auto-applied on Annual plans).",
+        ]
+        summary_text = "\n".join(summary) + "\n"
+        print(summary_text)
+        gh_sum = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh_sum:
+            with open(gh_sum, "a", encoding="utf-8") as fh:
+                fh.write(summary_text)
+
+        if fail_below and score < min_score:
+            print(f"FAIL: score {score} < min_score {min_score}", file=sys.stderr)
+            sys.exit(1)
+        PY
