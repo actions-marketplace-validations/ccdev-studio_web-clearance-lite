@@ -40,8 +40,18 @@ runs:
         python3 - <<'PY'
         import json, os, subprocess, sys, urllib.parse
 
+        def md_safe(val: object, max_len: int = 240) -> str:
+            s = str(val if val is not None else "")
+            s = s.replace("\r", " ").replace("\n", " ").replace("|", "\\|").replace("`", "'")
+            return " ".join(s.split())[:max_len]
+
         target_url = os.environ.get("TARGET_URL", "").strip()
-        min_score = int(os.environ.get("MIN_SCORE", "80") or "80")
+        raw_min = os.environ.get("MIN_SCORE", "80").strip() or "80"
+        try:
+            min_score = max(0, min(100, int(raw_min)))
+        except ValueError:
+            print(f"Invalid min_score input (must be integer 0-100): {raw_min!r}", file=sys.stderr)
+            sys.exit(2)
         fail_below = os.environ.get("FAIL_BELOW_MIN", "false").strip().lower() == "true"
         cli_path = os.path.join(os.environ["ACTION_PATH"], "web_clearance_lite.py")
 
@@ -61,18 +71,21 @@ runs:
         rows = []
         for c in rep.get("checks", []):
             icon = "PASS" if c.get("ok") else "FAIL"
-            rows.append(f"| `{c.get('id')}` | {c.get('header')} | **{icon}** | {c.get('detail')} |")
+            rows.append(
+                f"| `{md_safe(c.get('id'), 20)}` | {md_safe(c.get('header'), 60)} | **{icon}** | {md_safe(c.get('detail'), 220)} |"
+            )
         deep_link = "https://audit.ccdev.uk/?url=" + urllib.parse.quote(target_url, safe="")
+        safe_url = md_safe(target_url, 200)
         summary = [
-            f"## CCDEV Web Clearance Lite — `{target_url}`",
-            f"- **Score:** `{score}/100` (**{verdict}** · HTTP `{rep.get('http_status')}`)",
+            f"## CCDEV Web Clearance Lite — `{safe_url}`",
+            f"- **Score:** `{score}/100` (**{md_safe(verdict, 32)}** · HTTP `{md_safe(rep.get('http_status'), 12)}`)",
             f"- **Live 6-Check Edge Report (OWASP + Soft-404 + DMARC + AI Fix Prompt):** {deep_link}",
             "",
             "| Rule | Header | Status | Detail |",
             "| :--- | :--- | :--- | :--- |",
             *rows,
             "",
-            "> Need all **32 offline pre-launch checks** (5-gram anti-doorway SEO similarity, source secret/XSS scan, 320px/390px/1440px Playwright overflow, Copy-Paste AI Fix Prompts & HTML Launch Clearance Certificates with 0 source uploaded)? Upgrade to **[CCDEV Clearance Pro](https://audit.ccdev.uk/#pricing)** (`SHIP20` -20% auto-applied on Annual plans).",
+            "> Need all **32 offline pre-launch checks** (5-gram anti-doorway SEO similarity, source secret/XSS scan, 320px/390px/1440px Playwright overflow, Copy-Paste AI Fix Prompts & HTML Launch Clearance Certificates with 0 source uploaded)? Upgrade to **[CCDEV Clearance Pro](https://audit.ccdev.uk/#pricing)** (`SHIP20` -20% Year-1 intro auto-applied on Annual plans; renews at standard annual rate).",
         ]
         summary_text = "\n".join(summary) + "\n"
         print(summary_text)

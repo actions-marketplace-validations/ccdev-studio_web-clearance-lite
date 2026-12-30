@@ -4,11 +4,11 @@ Zero-dependency MIT Python 3.10+ passive HTTPS header checker & reusable GitHub 
 
 Audits 6 foundational OWASP response headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and `X-Frame-Options` / `frame-ancestors`).
 
-## Quickstart — GitHub Actions (`ccdev-studio/web-clearance-lite@v1.0.0`)
+## Quickstart — GitHub Actions (`ccdev-studio/web-clearance-lite@v1.0.1`)
 
 ```yaml
 - name: Passive OWASP Header Clearance
-  uses: ccdev-studio/web-clearance-lite@v1.0.0
+  uses: ccdev-studio/web-clearance-lite@v1.0.1
   with:
     url: https://your-saas-app.com
     min_score: "80"
@@ -55,4 +55,4 @@ Connect Cursor, Claude Code, Windsurf, or VS Code directly to our read-only Stre
 - Remote MCP Server (Streamable HTTP): https://audit.ccdev.uk/mcp
 
 ## Notice
-Independent Open-Source Notice: Bitrate budgets, encoding commands, and pricing benchmarks are for educational and planning purposes only — not personalized tax, legal, financial, CPA, or formal certification advice. All third-party product names and trademarks belong to their respective owners with no affiliation or endorsement implied. Privacy Notice: This static reference tool runs 100% locally in your browser with zero tracking cookies and transmits zero form or analytics data.
+Independent Open-Source Notice: Passive security header checks, bitrate budgets, and encoding commands are for educational and engineering planning purposes only — not personalized tax, legal, financial, CPA, or formal security certification advice. All third-party product names and trademarks (including OWASP®, maintained by the OWASP Foundation, Inc.) belong to their respective owners with no affiliation or endorsement implied. Privacy Notice: These MIT-licensed CLI utilities run locally in your terminal or CI runner with zero analytics, zero tracking cookies, and zero third-party telemetry; `web_clearance_lite.py --url` sends only a direct passive HTTPS GET request to the single target URL you supply.
